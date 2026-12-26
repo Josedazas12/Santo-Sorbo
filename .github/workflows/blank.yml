@@ -1,0 +1,53 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir
+        run: |
+          if [ -f el-santo-sorbo-github.zip ]; then unzip -o el-santo-sorbo-github.zip; fi
+          for f in el-santo-sorbo.html MainActivity.java ActualizadorPlugin.java; do
+            test -f "$f" || { echo "Falta $f: sube el-santo-sorbo-github.zip a la raiz"; exit 1; }
+          done
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Preparar
+        run: |
+          mkdir www
+          cp el-santo-sorbo.html www/index.html
+          sed -i "s#__REPO__#${GITHUB_REPOSITORY}#; s#VERSION=\"1.1.0\"#VERSION=\"1.1.${GITHUB_RUN_NUMBER}\"#" www/index.html
+          npm init -y
+          npm i @capacitor/core@7.0.0 @capacitor/cli@7.0.0 @capacitor/android@7.0.0
+          npx cap init "Santo Sorbo" com.santosorbo.cigarreria --web-dir www
+          npx cap add android
+          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"1.0\"/versionName \"1.1.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+      - name: Actualizador
+        run: |
+          cp MainActivity.java ActualizadorPlugin.java android/app/src/main/java/com/santosorbo/cigarreria/
+          cp -r res/. android/app/src/main/res/
+          sed -i "s/^dependencies {/dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'/" android/app/build.gradle
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /></manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Firma
+        env:
+          CLAVE: ${{ secrets.FIRMA }}
+        run: |
+          test -n "$CLAVE" || { echo "Falta el secreto FIRMA"; exit 1; }
+          mkdir -p ~/.android
+          echo "$CLAVE" | base64 -d > ~/.android/debug.keystore
+      - name: Compilar
+        run: cd android && ./gradlew assembleDebug
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk el-santo-sorbo.apk
+          gh release create "v1.1.${GITHUB_RUN_NUMBER}" el-santo-sorbo.apk --title "Versión 1.1.${GITHUB_RUN_NUMBER}" --notes "Nueva versión" --latest
