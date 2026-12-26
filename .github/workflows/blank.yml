@@ -43,8 +43,25 @@ jobs:
           test -n "$CLAVE" || { echo "Falta el secreto FIRMA"; exit 1; }
           mkdir -p ~/.android
           echo "$CLAVE" | base64 -d > ~/.android/debug.keystore
+          cat >> android/app/build.gradle <<FIN
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file("$HOME/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          }
+          FIN
       - name: Compilar
         run: cd android && ./gradlew assembleDebug
+      - name: Verificar firma
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | tee firma.log
+          grep -qi 515c3755635600b989499c6c8c7131a2df3fb4f9 firma.log || { echo "El APK no quedó firmado con la clave registrada en Firebase"; exit 1; }
       - name: Publicar
         env:
           GH_TOKEN: ${{ github.token }}
