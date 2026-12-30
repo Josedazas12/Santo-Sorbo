@@ -34,7 +34,7 @@ jobs:
         run: |
           cp MainActivity.java ActualizadorPlugin.java android/app/src/main/java/com/santosorbo/cigarreria/
           cp -r res/. android/app/src/main/res/
-          sed -i "s/^dependencies {/dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'\n    implementation 'com.google.firebase:firebase-config:22.0.0'/" android/app/build.gradle
+          sed -i "s/^dependencies {/dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'\n    implementation 'com.google.firebase:firebase-config:22.0.0'\n    implementation 'com.google.firebase:firebase-messaging:24.1.0'/" android/app/build.gradle
       - name: Firma
         env:
           CLAVE: ${{ secrets.FIRMA }}
