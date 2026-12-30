@@ -1,0 +1,42 @@
+name: Avisar promociones
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: promos
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Instalar
+        run: npm i firebase-admin@13
+      - name: Enviar ofertas nuevas
+        env:
+          FIREBASE_CLAVE: ${{ secrets.FIREBASE_CLAVE }}
+        run: |
+          cat > enviar.js <<'FIN'
+          const { initializeApp, cert } = require("firebase-admin/app");
+          const { getFirestore } = require("firebase-admin/firestore");
+          const { getMessaging } = require("firebase-admin/messaging");
+          if (!process.env.FIREBASE_CLAVE) throw new Error("Falta el secreto FIREBASE_CLAVE");
+          initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_CLAVE)) });
+          (async () => {
+            const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+            const ofertas = await getFirestore().collection("promos").get();
+            for (const doc of ofertas.docs) {
+              const o = doc.data();
+              if (o.notificada || (o.vence && o.vence < hoy)) continue;
+              await getMessaging().send({
+                topic: "promos",
+                notification: { title: String(o.titulo || "Nueva oferta"), body: String(o.texto || "").slice(0, 200) },
+                android: { priority: "high" }
+              });
+              await doc.ref.update({ notificada: true });
+              console.log("Aviso enviado:", doc.id);
+            }
+          })().catch(e => { console.error(e.message); process.exit(1); });
+          FIN
+          node enviar.js
