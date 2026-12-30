@@ -36,7 +36,7 @@ jobs:
           cp MainActivity.java ActualizadorPlugin.java android/app/src/main/java/com/santosorbo/cigarreria/
           cp -r res/. android/app/src/main/res/
           sed -i "s/^dependencies {/dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'\n    implementation 'com.google.firebase:firebase-config:22.0.0'\n    implementation 'com.google.firebase:firebase-messaging:24.1.0'/" android/app/build.gradle
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /></manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /><uses-permission android:name="android.permission.CAMERA" /><uses-feature android:name="android.hardware.camera" android:required="false" /></manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Firma
         env:
           CLAVE: ${{ secrets.FIRMA }}
