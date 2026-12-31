@@ -37,6 +37,18 @@ jobs:
               await doc.ref.update({ notificada: true });
               console.log("Aviso enviado:", doc.id);
             }
+            const pedidos = await getFirestore().collection("pedidos").where("estado", "==", "recibido").get();
+            for (const doc of pedidos.docs) {
+              const p = doc.data();
+              if (p.avisado || Date.now() - p.fecha > 86400000) continue;
+              await getMessaging().send({
+                topic: "pedidos",
+                notification: { title: "Nuevo pedido", body: "Total $" + Number(p.total || 0).toLocaleString("es-CO") + ". Ábrelo en el panel." },
+                android: { priority: "high" }
+              });
+              await doc.ref.update({ avisado: true });
+              console.log("Pedido avisado:", doc.id);
+            }
           })().catch(e => { console.error(e.message); process.exit(1); });
           FIN
           node enviar.js
